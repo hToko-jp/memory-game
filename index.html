@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>メモリー ポーズ</title>
+    <link rel="icon"
+        href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2245%22 fill=%22%23FF9AA2%22/><text y=%22.9em%22 font-size=%2280%22 x=%2210%22>😺</text></svg>">
+    <style>
+        :root {
+            --primary: #FF9AA2;
+            --secondary: #A0C4FF;
+            --bg: #FFF5F7;
+            --text: #555;
+            --timer-color: #FF6B6B;
+        }
+
+        body {
+            font-family: "M PLUS Rounded 1c", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        #app {
+            text-align: center;
+            width: 100%;
+            max-width: 400px;
+            position: relative;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        h1 {
+            color: var(--primary);
+            margin: 0 0 10px 0;
+            font-size: 2rem;
+            text-shadow: 2px 2px 0 #fff;
+        }
+
+        .screen {
+            display: none;
+            animation: fadeIn 0.5s ease;
+            width: 100%;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .active {
+            display: block;
+        }
+
+        /* 猫マスコット (SVG) */
+        .mascot-svg {
+            width: 120px;
+            height: 120px;
+            margin: 10px auto;
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-10px);
+            }
+        }
+
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin: 20px auto;
+            background: #fff;
+            padding: 15px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            max-width: 350px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .tile {
+            background: #eee;
+            aspect-ratio: 1;
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            color: white;
+            transition: transform 0.1s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .tile:active {
+            transform: scale(0.95);
+        }
+
+        .tile.highlight {
+            background: var(--secondary);
+            box-shadow: 0 0 15px var(--secondary);
+        }
+
+        .tile.highlight::after {
+            content: "";
+            position: absolute;
+            width: 60%;
+            height: 60%;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='%23ffffff'%3E%3Cpath d='M50 55c-11 0-20 8-20 18s9 18 20 18 20-8 20-18-9-18-20-18zm-28-5c-7 0-12 5-12 12s5 12 12 12 12-5 12-12-5-12-12-12zm56 0c-7 0-12 5-12 12s5 12 12 12 12-5 12-12-5-12-12-12zm-42-25c-7 0-12 5-12 12s5 12 12 12 12-5 12-12-5-12-12-12zm28 0c-7 0-12 5-12 12s5 12 12 12 12-5 12-12-5-12-12-12z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: center;
+            opacity: 0.8;
+            animation: pop 0.3s;
+        }
+
+        .tile.correct {
+            background: #B5EAD7;
+            animation: pop 0.3s;
+        }
+
+        .tile.wrong {
+            background: var(--primary);
+            animation: shake 0.4s;
+        }
+
+        @keyframes pop {
+            0% {
+                transform: scale(0.5);
+                opacity: 0;
+            }
+
+            50% {
+                transform: scale(1.2);
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        @keyframes shake {
+            25% {
+                transform: translateX(-5px);
+            }
+
+            75% {
+                transform: translateX(5px);
+            }
+        }
+
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-top: 20px;
+            font-weight: bold;
+            box-shadow: 0 4px 0 #ff808b;
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        button:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+
+        button.secondary {
+            background: white;
+            color: var(--secondary);
+            border: 2px solid var(--secondary);
+            box-shadow: 0 4px 0 #d0e0ff;
+        }
+
+        button.secondary:active {
+            box-shadow: none;
+        }
+
+        #status-text {
+            font-size: 1.2rem;
+            font-weight: bold;
+            min-height: 1.5em;
+            margin-top: 10px;
+        }
+
+        #timer {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--timer-color);
+            min-height: 1.5em;
+            margin-top: 5px;
+        }
+
+        #ranking-list {
+            list-style: none;
+            padding: 0;
+            text-align: left;
+            background: white;
+            border-radius: 15px;
+            padding: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        #ranking-list li {
+            padding: 8px 0;
+            border-bottom: 1px dashed #eee;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        #ranking-list li:last-child {
+            border-bottom: none;
+        }
+
+        .rank-num {
+            font-weight: bold;
+            width: 30px;
+            color: var(--primary);
+        }
+
+        .rank-name {
+            flex: 1;
+            text-align: left;
+            margin-left: 10px;
+        }
+
+        .rank-score {
+            font-weight: bold;
+        }
+
+        /* お祝いポップアップ */
+        #congrats-popup {
+            position: absolute;
+            bottom: -300px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: bottom 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+        }
+
+        #congrats-popup.show {
+            bottom: -20px;
+        }
+
+        .bubble {
+            background: white;
+            border: 3px solid var(--primary);
+            border-radius: 20px;
+            padding: 10px 20px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: var(--primary);
+            position: relative;
+            margin-bottom: 10px;
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-left: 10px solid transparent;
+            border-right: 10px solid transparent;
+            border-top: 10px solid var(--primary);
+        }
+
+        .cat-face {
+            width: 150px;
+            height: 150px;
+            display: none;
+            /* デフォルト非表示 */
+        }
+
+        .cat-face.active {
+            display: block;
+            animation: bounce 1s;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="app">
+        <!-- タイトル -->
+        <div id="title-screen" class="screen active">
+            <h1>メモリー ポーズ</h1>
+
+            <!-- オリジナル猫アイコン（シンプル版） -->
+            <svg class="mascot-svg" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="45" fill="#FFDAC1" />
+                <path d="M20 25 L5 5 L35 15 Z" fill="#FF9AA2" />
+                <path d="M80 25 L95 5 L65 15 Z" fill="#FF9AA2" />
+
+                <circle cx="35" cy="45" r="5" fill="#555" />
+                <circle cx="65" cy="45" r="5" fill="#555" />
+
+                <path d="M45 60 Q50 65 55 60" stroke="#555" stroke-width="3" fill="none" stroke-linecap="round" />
+
+                <path d="M15 50 Q25 55 15 60" stroke="#FF9AA2" stroke-width="2" fill="none" opacity="0.6" />
+                <path d="M85 50 Q75 55 85 60" stroke="#FF9AA2" stroke-width="2" fill="none" opacity="0.6" />
+            </svg>
+
+            <p>15ステージに ちょうせん！</p>
+            <button onclick="window.startGame()">スタート</button>
+            <br>
+            <button class="secondary" onclick="window.showRankingScreen()">ランキング</button>
+        </div>
+
+        <!-- ゲーム -->
+        <div id="game-screen" class="screen">
+            <div id="info">
+                <span id="stage-display">ステージ 1</span> | スコア: <span id="score-display">0</span>
+            </div>
+            <div id="grid"></div>
+            <div id="status-text">じゅんびちゅう...</div>
+            <div id="timer"></div>
+
+            <!-- ポップアップ -->
+            <div id="congrats-popup">
+                <div class="bubble" id="congrats-text">すごい！</div>
+
+                <!-- 成功 (Happy - シンプル顔のみ) -->
+                <svg class="cat-face happy" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="45" fill="#FFDAC1" />
+                    <!-- 耳 -->
+                    <path d="M20 25 L5 5 L35 15 Z" fill="#FF9AA2" />
+                    <path d="M80 25 L95 5 L65 15 Z" fill="#FF9AA2" />
+                    <!-- シンプルな目 -->
+                    <circle cx="35" cy="45" r="5" fill="#555" />
+                    <circle cx="65" cy="45" r="5" fill="#555" />
+                    <!-- 口 -->
+                    <path d="M45 60 Q50 65 55 60" stroke="#555" stroke-width="3" fill="none" stroke-linecap="round" />
+                    <!-- ほっぺ -->
+                    <path d="M15 50 Q25 55 15 60" stroke="#FF9AA2" stroke-width="2" fill="none" opacity="0.6" />
+                    <path d="M85 50 Q75 55 85 60" stroke="#FF9AA2" stroke-width="2" fill="none" opacity="0.6" />
+                    <!-- 手なし -->
+                </svg>
+
+                <!-- 失敗 (Sad - シンプル泣き顔) -->
+                <svg class="cat-face sad" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="45" fill="#A0C4FF" />
+                    <path d="M20 25 L5 5 L35 15 Z" fill="#FF9AA2" />
+                    <path d="M80 25 L95 5 L65 15 Z" fill="#FF9AA2" />
+                    <!-- 泣き目 -->
+                    <path d="M25 40 L35 50 M35 40 L25 50" stroke="#555" stroke-width="3" stroke-linecap="round" />
+                    <path d="M65 40 L75 50 M75 40 L65 50" stroke="#555" stroke-width="3" stroke-linecap="round" />
+                    <path d="M40 70 Q50 60 60 70" stroke="#555" stroke-width="3" fill="none" stroke-linecap="round" />
+                    <path d="M20 60 Q20 70 25 70 Q30 70 30 60 Q25 50 20 60" fill="#E0EFFF" stroke="#4a90e2"
+                        stroke-width="1" />
+                    <path d="M80 60 Q80 70 75 70 Q70 70 70 60 Q75 50 80 60" fill="#E0EFFF" stroke="#4a90e2"
+                        stroke-width="1" />
+                </svg>
+            </div>
+        </div>
+
+        <!-- 結果 -->
+        <div id="result-screen" class="screen">
+            <h2>おつかれさま！</h2>
+            <svg style="width:80px; height:80px; margin-bottom:10px;" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="45" fill="#FFDAC1" />
+                <path d="M20 25 L5 5 L35 15 Z" fill="#FF9AA2" />
+                <path d="M80 25 L95 5 L65 15 Z" fill="#FF9AA2" />
+                <circle cx="35" cy="45" r="5" fill="#555" />
+                <circle cx="65" cy="45" r="5" fill="#555" />
+                <path d="M45 60 Q50 65 55 60" stroke="#555" stroke-width="3" fill="none" stroke-linecap="round" />
+                <path d="M15 50 Q25 55 15 60" stroke="#FF9AA2" stroke-width="2" fill="none" opacity="0.6" />
+                <path d="M85 50 Q75 55 85 60" stroke="#FF9AA2" stroke-width="2" fill="none" opacity="0.6" />
+            </svg>
+            <p>スコア: <span id="final-score">0</span></p>
+            <div id="name-input-area">
+                <p>おなまえ</p>
+                <input type="text" id="player-name" placeholder="ななしさん"
+                    style="padding:10px; border-radius:10px; border:1px solid #ccc; width:80%;">
+                <br>
+                <button onclick="window.submitScore()">ランキングに とうろく</button>
+            </div>
+            <br>
+            <button class="secondary" onclick="location.reload()">タイトルへ</button>
+        </div>
+
+        <!-- ランキング -->
+        <div id="ranking-screen" class="screen">
+            <h2>🏆 トップ 15 🏆</h2>
+            <ul id="ranking-list">
+                <li>よみこみちゅう...</li>
+            </ul>
+            <button class="secondary" onclick="window.showTitle()">もどる</button>
+        </div>
+    </div>
+
+    <!-- Firebase SDK (Modular) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, push, query, orderByChild, limitToLast, onValue }
+            from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        // ★★★ Firebase設定 ★★★
+        const firebaseConfig = {
+            apiKey: "AIzaSyBVyPiSKA6yU21lqBA0vwE1Vx1haMFXqeA",
+            authDomain: "memory-397e1.firebaseapp.com",
+            databaseURL: "https://memory-397e1-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "memory-397e1",
+            storageBucket: "memory-397e1.firebasestorage.app",
+            messagingSenderId: "634378073746",
+            appId: "1:634378073746:web:2979c8ff39bc4d97f5584b",
+            measurementId: "G-T4TF3F2VEP"
+        };
+
+        let db;
+        try {
+            const app = initializeApp(firebaseConfig);
+            db = getDatabase(app);
+            console.log("Firebase initialized");
+        } catch (e) {
+            console.error("Firebase init failed:", e);
+        }
+
+        // --- ゲームロジック ---
+
+        const config = {
+            gridSize: 3,
+            startCount: 3,
+            maxStages: 15,
+            timeLimit: 10
+        };
+
+        let state = {
+            stage: 1,
+            score: 0,
+            pattern: [],
+            playerInput: [],
+            canInput: false,
+            tiles: []
+        };
+
+        let timerInterval = null;
+
+        const screens = {
+            title: document.getElementById('title-screen'),
+            game: document.getElementById('game-screen'),
+            result: document.getElementById('result-screen'),
+            ranking: document.getElementById('ranking-screen')
+        };
+
+        const grid = document.getElementById('grid');
+        const statusText = document.getElementById('status-text');
+        const timerText = document.getElementById('timer');
+
+        window.showTitle = () => showScreen('title');
+        window.startGame = startGame;
+        window.showRankingScreen = showRankingScreen;
+        window.submitScore = submitScore;
+
+        function showScreen(name) {
+            Object.values(screens).forEach(s => s.classList.remove('active'));
+            screens[name].classList.add('active');
+            if (name !== 'game') {
+                document.getElementById('congrats-popup').classList.remove('show');
+            }
+        }
+
+        function startGame() {
+            state.score = 0;
+            state.stage = 1;
+            showScreen('game');
+            nextStage();
+        }
+
+        function createGrid() {
+            grid.innerHTML = '';
+            state.tiles = [];
+            grid.style.gridTemplateColumns = `repeat(${config.gridSize}, 1fr)`;
+
+            const count = config.gridSize * config.gridSize;
+            for (let i = 0; i < count; i++) {
+                const el = document.createElement('div');
+                el.className = 'tile';
+                el.dataset.index = i;
+                el.onclick = () => handleInput(i);
+                grid.appendChild(el);
+                state.tiles.push(el);
+            }
+        }
+
+        async function nextStage() {
+            createGrid();
+            state.pattern = [];
+            state.playerInput = [];
+            state.canInput = false;
+            stopTimer();
+            // ポップアップ隠す
+            document.getElementById('congrats-popup').classList.remove('show');
+
+            document.getElementById('stage-display').textContent = `ステージ ${state.stage} / ${config.maxStages}`;
+            document.getElementById('score-display').textContent = state.score;
+
+            const count = Math.min(config.startCount + Math.floor((state.stage - 1) / 2), 9);
+
+            statusText.textContent = `${count}こ おぼえてね！`;
+            await new Promise(r => setTimeout(r, 1500));
+
+            for (let i = 0; i < count; i++) {
+                const idx = Math.floor(Math.random() * (config.gridSize * config.gridSize));
+                state.pattern.push(idx);
+
+                state.tiles[idx].classList.add('highlight');
+                await new Promise(r => setTimeout(r, 500));
+                state.tiles[idx].classList.remove('highlight');
+                await new Promise(r => setTimeout(r, 200));
+            }
+
+            statusText.textContent = "スタート！";
+            state.canInput = true;
+            startTimer();
+        }
+
+        function startTimer() {
+            let timeLeft = config.timeLimit;
+            timerText.textContent = timeLeft;
+
+            stopTimer();
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerText.textContent = timeLeft;
+                if (timeLeft <= 0) {
+                    stopTimer();
+                    timerText.textContent = "";
+                    statusText.textContent = "タイムアップ！";
+                    state.canInput = false;
+                    endStage(false);
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = null;
+        }
+
+        function handleInput(index) {
+            if (!state.canInput) return;
+
+            state.tiles[index].classList.add('highlight');
+            setTimeout(() => state.tiles[index].classList.remove('highlight'), 200);
+
+            const currentStep = state.playerInput.length;
+
+            if (state.pattern[currentStep] === index) {
+                // 正解
+                state.playerInput.push(index);
+                if (state.playerInput.length === state.pattern.length) {
+                    endStage(true);
+                }
+            } else {
+                // 間違い
+                state.tiles[index].classList.add('wrong');
+                endStage(false);
+            }
+        }
+
+        function endStage(isSuccess) {
+            state.canInput = false;
+            stopTimer();
+            timerText.textContent = "";
+
+            if (isSuccess) {
+                state.score += 100;
+                statusText.textContent = "すごい！ 😸";
+                showCongrats("すごい！", true);
+            } else {
+                statusText.textContent = "ざんねん... 😿";
+                showCongrats("ざんねん...", false);
+            }
+
+            setTimeout(() => {
+                if (state.stage >= config.maxStages) {
+                    gameOver();
+                } else {
+                    state.stage++;
+                    nextStage();
+                }
+            }, 2500);
+        }
+
+        function showCongrats(message, isHappy) {
+            const popup = document.getElementById('congrats-popup');
+            document.getElementById('congrats-text').textContent = message;
+
+            // 猫の表情切り替え
+            document.querySelector('.cat-face.happy').classList.toggle('active', isHappy);
+            document.querySelector('.cat-face.sad').classList.toggle('active', !isHappy);
+
+            popup.classList.add('show');
+            setTimeout(() => popup.classList.remove('show'), 2000);
+        }
+
+        function gameOver() {
+            showScreen('result');
+            document.getElementById('final-score').textContent = state.score;
+        }
+
+        async function submitScore() {
+            if (!db) {
+                alert("データベースにせつぞくできませんでした");
+                return;
+            }
+            const nameInput = document.getElementById('player-name');
+            const name = nameInput.value || "ななしさん";
+
+            // Firebase送信
+            const scoresRef = ref(db, 'scores');
+            try {
+                await push(scoresRef, {
+                    name: name,
+                    score: state.score,
+                    date: new Date().toLocaleDateString(),
+                    timestamp: Date.now()
+                });
+                alert("とうろくしました！");
+                showRankingScreen();
+            } catch (e) {
+                console.error(e);
+                alert("エラー: " + e.message);
+            }
+        }
+
+        function showRankingScreen() {
+            showScreen('ranking');
+            if (!db) return;
+
+            const list = document.getElementById('ranking-list');
+            list.innerHTML = "<li>よみこみちゅう...</li>";
+
+            const q = query(ref(db, 'scores'), orderByChild('score'), limitToLast(15));
+            onValue(q, (snapshot) => {
+                const data = [];
+                snapshot.forEach((child) => {
+                    data.push(child.val());
+                });
+                data.reverse(); // 高い順に
+
+                list.innerHTML = "";
+                if (data.length === 0) {
+                    list.innerHTML = "<li>データが ありません</li>";
+                }
+                data.forEach((item, index) => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `
+                        <span class="rank-num">${index + 1}</span>
+                        <span class="rank-name">${item.name}</span>
+                        <span class="rank-score">${item.score}</span>
+                    `;
+                    list.appendChild(li);
+                });
+            });
+        }
+    </script>
+</body>
+
+</html>
